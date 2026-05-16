@@ -2,7 +2,7 @@
 
 An **offline-first** Model Context Protocol (MCP) server that brings professional-grade speech-to-text to your favorite AI tools (Claude, Gemini, Cursor, etc.). 
 
-Powered by **Handy's** local models and **Transformers.js**.
+Powered by **Handy's** local models, **sherpa-onnx**, and **onnxruntime**.
 
 ## ✨ Features
 
@@ -21,7 +21,7 @@ Powered by **Handy's** local models and **Transformers.js**.
 
 ### 2. Installation
 ```bash
-git clone https://github.com/your-username/handy-mcp.git
+git clone https://github.com/sudoax0n/handy-mcp.git
 cd handy-mcp
 npm install
 npm run build
@@ -91,6 +91,23 @@ node dist/index.js transcribe "C:/audio-folder" --save txt --concurrency 2
 | `list_models` | List all locally available STT models from Handy. |
 | `transcribe_file` | Transcribe a single audio file (WAV, MP3, etc.) to text. Supports `save_results` and `save_format`. |
 | `batch_transcribe` | Transcribe an entire directory of audio files at once. Supports `save_results` and `save_format`. |
+
+## 🧠 Model Compatibility & Architecture
+
+`handy-mcp` is designed to be highly compatible with local models, but behind the scenes, it uses a dual-engine architecture to support different model types:
+
+### 1. Whisper Models (Standard Path)
+- **Engine:** `sherpa-onnx-node`
+- **Supported Models:** Whisper Large-v3 (INT8), Whisper Medium, etc.
+- **How it works:** Whisper models are fully compatible with the standard `sherpa-onnx` C++ engine. This is the **recommended** path for maximum stability and speed. It handles decoding natively using highly optimized C++ binaries.
+
+### 2. Parakeet TDT Models (Direct Inference Path)
+- **Engine:** `onnxruntime-node` (Custom Pipeline)
+- **Supported Models:** Parakeet TDT 0.6B v3 (INT8), etc.
+- **How it works:** *The War Story.* During development, we discovered that `sherpa-onnx` cannot run TDT (Token-and-Duration Transducer) architectures because its C++ engine hardcodes an autoregressive decoder loop. Since TDT models are non-autoregressive, they crash the engine with an Exit Code 1.
+- **The Fix:** We built a custom "Direct Inference" pipeline that completely bypasses `sherpa-onnx`. When you use a Parakeet TDT model, `handy-mcp` loads the three raw ONNX files (`nemo128.onnx` feature extractor -> `encoder-model` -> `decoder_joint-model`) directly into Node.js using `onnxruntime-node` and executes a custom CTC-style greedy decoding loop in JavaScript. 
+
+*If you experience any issues with Parakeet models, simply download a Whisper model via the Handy app, and `handy-mcp` will automatically switch to the stable `sherpa-onnx` engine!*
 
 ## ⚙️ Configuration Options (Tools)
 

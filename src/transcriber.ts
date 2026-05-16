@@ -21,53 +21,67 @@ async function transcribeParakeet(
   const decoderFile = files.find((f) => f.includes("decoder") && f.endsWith(".onnx") && !f.startsWith("._"));
   const vocabFile   = files.find((f) => f === "vocab.txt");
 
-  if (!encoderFile || !decoderFile || !vocabFile) {
+  if (!encoderFile || !vocabFile) {
     throw new Error(`Parakeet model files incomplete in ${modelDir}`);
   }
 
-  // BULLETPROOF CONFIG: Explicitly define all parameters to bypass metadata check
-  const recognizerConfig = {
+  // Detect model type: if there's a decoder, it's likely a Transducer (TDT)
+  const isTransducer = !!decoderFile;
+  
+  const recognizerConfig: any = {
     featConfig: {
       sampleRate: 16000,
-      featureDim: 80,
+      featureDim: 128,
     },
     modelConfig: {
       tokens: path.join(modelDir, vocabFile),
       numThreads: 4,
       debug: false,
       provider: "cpu",
-      modelType: "nemo_ctc", // Try forcing CTC if Transducer fails
-      nemoCtc: {
-        model: path.join(modelDir, encoderFile),
-      }
     },
     decodingMethod: "greedy_search",
   };
 
-  try {
-    const recognizer = new sherpa.OfflineRecognizer(recognizerConfig);
-    const wave = sherpa.readWave(wavPath);
-    const stream = recognizer.createStream();
-    stream.acceptWaveform({ sampleRate: wave.sampleRate, samples: wave.samples });
-    recognizer.decode(stream);
-    const result = recognizer.getResult(stream);
-    return result.text.trim();
-  } catch (err) {
-    // If CTC fails, try Transducer
-    recognizerConfig.modelConfig.modelType = "transducer";
-    // @ts-ignore
+  // OVERRIDE: We stitched the TDT model into a CTC model
+  const mergedFile = files.find((f) => f === "merged_ctc.onnx");
+  
+  if (mergedFile) {
+    recognizerConfig.modelConfig.modelType = "nemo_ctc";
+    recognizerConfig.modelConfig.nemoCtc = {
+      model: path.join(modelDir, mergedFile),
+    };
+  } else if (isTransducer) {
+    recognizerConfig.modelConfig.modelType = "nemo_transducer";
     recognizerConfig.modelConfig.transducer = {
       encoder: path.join(modelDir, encoderFile),
-      decoder: path.join(modelDir, decoderFile),
-      joiner: path.join(modelDir, decoderFile),
+      decoder: path.join(modelDir, decoderFile!),
+      joiner: path.join(modelDir, decoderFile!), // Parakeet TDT often combines decoder and joiner
     };
+  } else {
+    recognizerConfig.modelConfig.modelType = "nemo_ctc";
+    recognizerConfig.modelConfig.nemoCtc = {
+      model: path.join(modelDir, encoderFile),
+    };
+  }
+
+  try {
+    console.log("Initializing OfflineRecognizer...");
     const recognizer = new sherpa.OfflineRecognizer(recognizerConfig);
+    console.log("Reading wave file...");
     const wave = sherpa.readWave(wavPath);
+    console.log("Creating stream...");
     const stream = recognizer.createStream();
+    console.log("Accepting waveform...");
     stream.acceptWaveform({ sampleRate: wave.sampleRate, samples: wave.samples });
+    console.log("Decoding...");
     recognizer.decode(stream);
+    console.log("Getting result...");
     const result = recognizer.getResult(stream);
+    console.log("Transcription successful!");
     return result.text.trim();
+  } catch (err) {
+    console.error("Transcription error:", err);
+    throw err;
   }
 }
 
@@ -80,8 +94,8 @@ export async function transcribeFile(
   const startMs = Date.now();
 
   try {
-    const sherpa = await import("sherpa-onnx-node");
-    const text = await transcribeParakeet(sherpa, model, audioInfo.wavPath);
+    const { directTranscribe } = await import("./direct-inference.js");
+    const text = await directTranscribe(audioInfo.wavPath, model);
 
     return {
       text,
@@ -94,3 +108,4 @@ export async function transcribeFile(
     cleanupAudio(audioInfo);
   }
 }
+
