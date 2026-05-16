@@ -94,8 +94,16 @@ export async function transcribeFile(
   const startMs = Date.now();
 
   try {
-    const { directTranscribe } = await import("./direct-inference.js");
-    const text = await directTranscribe(audioInfo.wavPath, model);
+    let text = "";
+    if (model.type === "parakeet") {
+      console.log(`  Using Direct Inference for Parakeet model: ${model.name}`);
+      const { directTranscribe } = await import("./direct-inference.js");
+      text = await directTranscribe(audioInfo.wavPath, model);
+    } else {
+      console.log(`  Using Sherpa-ONNX for model: ${model.name}`);
+      const sherpa = await import("sherpa-onnx-node");
+      text = await transcribeParakeet(sherpa, model, audioInfo.wavPath);
+    }
 
     return {
       text,
