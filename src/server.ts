@@ -59,8 +59,9 @@ server.tool(
     language: z.string().optional().describe("Language hint (e.g. 'en', 'es'). Not all models support this."),
     save_results: z.boolean().optional().describe("If true, saves the transcription to a file next to the audio file. Default: false."),
     save_format: z.enum(["txt", "md", "json"]).optional().default("txt").describe("The format to save the result in (txt, md, json). Default: txt."),
+    enhance_audio: z.boolean().optional().default(false).describe("If true, applies volume normalization and silence removal before transcription. Improves accuracy for noisy/quiet files but takes longer. Default: false."),
   },
-  async ({ file_path, model_id, save_results, save_format }) => {
+  async ({ file_path, model_id, save_results, save_format, enhance_audio }) => {
     // Resolve model
     const model = model_id ? getModel(model_id) : getDefaultModel();
     if (!model) {
@@ -86,7 +87,7 @@ server.tool(
     }
 
     try {
-      const result = await transcribeFile(file_path, model);
+      const result = await transcribeFile(file_path, model, enhance_audio);
       const output = [
         `📄 File: ${path.basename(file_path)}`,
         `🤖 Model: ${result.modelName}`,
@@ -148,8 +149,13 @@ server.tool(
       .optional()
       .default(true)
       .describe("If true, skips transcription for files that already have a saved result. Huge time saver! Default: true."),
+    enhance_audio: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe("If true, applies volume normalization and silence removal before transcription. Default: false."),
   },
-  async ({ folder_path, extensions, model_id, save_results, save_format, skip_existing }) => {
+  async ({ folder_path, extensions, model_id, save_results, save_format, skip_existing, enhance_audio }) => {
     const model = model_id ? getModel(model_id) : getDefaultModel();
     if (!model) {
       return {
@@ -214,7 +220,7 @@ server.tool(
       }
 
       try {
-        const result = await transcribeFile(filePath, model);
+        const result = await transcribeFile(filePath, model, enhance_audio);
         successCount++;
 
         lines.push(`\n${fileNum} ✅ ${file} (${(result.processingMs / 1000).toFixed(1)}s)`);

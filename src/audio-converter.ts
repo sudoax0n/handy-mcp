@@ -26,10 +26,11 @@ function isNativeWav(filePath: string): boolean {
 
 /**
  * If ffmpeg is available, converts any audio file to 16kHz mono WAV.
- * If not, and the file is already WAV, returns it as-is.
+ * If enhanceAudio is true, applies volume normalization and silence removal.
+ * If not, and the file is already WAV (and no enhancement requested), returns it as-is.
  * Otherwise throws.
  */
-export function prepareAudio(inputPath: string): AudioInfo {
+export function prepareAudio(inputPath: string, enhanceAudio: boolean = false): AudioInfo {
   if (!fs.existsSync(inputPath)) {
     throw new Error(`Audio file not found: ${inputPath}`);
   }
@@ -41,8 +42,8 @@ export function prepareAudio(inputPath: string): AudioInfo {
     );
   }
 
-  // If it's already a WAV, use it directly (sherpa-onnx handles WAV natively)
-  if (isNativeWav(inputPath)) {
+  // If it's already a WAV and we don't need to enhance it, use it directly
+  if (isNativeWav(inputPath) && !enhanceAudio) {
     return { wavPath: inputPath, needsCleanup: false };
   }
 
@@ -60,18 +61,28 @@ export function prepareAudio(inputPath: string): AudioInfo {
   const tmpDir = os.tmpdir();
   const tmpWav = path.join(tmpDir, `handy-mcp-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`);
 
+  const ffmpegArgs = [
+    "-y",             // overwrite
+    "-i", inputPath,  // input
+    "-ar", "16000",   // 16kHz sample rate
+    "-ac", "1",       // mono
+  ];
+
+  if (enhanceAudio) {
+    // Apply loudnorm (volume normalization) and silenceremove (strip silence > 2s)
+    ffmpegArgs.push("-af", "loudnorm,silenceremove=stop_periods=-1:stop_duration=2:stop_threshold=-50dB");
+  }
+
+  ffmpegArgs.push(
+    "-f", "wav",      // WAV format
+    "-acodec", "pcm_s16le", // 16-bit signed PCM
+    tmpWav
+  );
+
   const result = spawnSync(
     ffmpegPath,
-    [
-      "-y",             // overwrite
-      "-i", inputPath,  // input
-      "-ar", "16000",   // 16kHz sample rate
-      "-ac", "1",       // mono
-      "-f", "wav",      // WAV format
-      "-acodec", "pcm_s16le", // 16-bit signed PCM
-      tmpWav,
-    ],
-    { encoding: "utf-8", timeout: 120_000 }
+    ffmpegArgs,
+    { encoding: "utf-8", timeout: 300_000 } // Increased timeout for heavy filtering
   );
 
   if (result.status !== 0) {

@@ -73,9 +73,10 @@ async function transcribeParakeet(
 
 export async function transcribeFile(
   inputPath: string,
-  model: ModelInfo
+  model: ModelInfo,
+  enhanceAudio: boolean = false
 ): Promise<TranscriptionResult> {
-  const audioInfo = prepareAudio(inputPath);
+  const audioInfo = prepareAudio(inputPath, enhanceAudio);
   const startMs = Date.now();
 
   try {

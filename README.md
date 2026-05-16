@@ -73,6 +73,7 @@ When calling the transcription tools, you can use these optional parameters:
 - `save_results`: (boolean) Set to `true` to save the output to a file next to the original audio.
 - `save_format`: (string) Choose between `txt`, `md` (markdown), or `json`. Default is `txt`.
 - `skip_existing`: (boolean) *Batch only.* Skips transcription if a saved file already exists. Huge time saver! Default is `true`.
+- `enhance_audio`: (boolean) Uses ffmpeg to normalize volume and remove silence before transcribing. Improves accuracy for noisy/quiet files. Default is `false`.
 
 ## 💬 Prompting Examples
 
