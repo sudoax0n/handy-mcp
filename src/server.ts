@@ -143,8 +143,13 @@ server.tool(
       .optional()
       .default("txt")
       .describe("The format to save the results in (txt, md, json). Default: txt."),
+    skip_existing: z
+      .boolean()
+      .optional()
+      .default(true)
+      .describe("If true, skips transcription for files that already have a saved result. Huge time saver! Default: true."),
   },
-  async ({ folder_path, extensions, model_id, save_results, save_format }) => {
+  async ({ folder_path, extensions, model_id, save_results, save_format, skip_existing }) => {
     const model = model_id ? getModel(model_id) : getDefaultModel();
     if (!model) {
       return {
@@ -189,12 +194,24 @@ server.tool(
 
     let successCount = 0;
     let failCount = 0;
+    let skipCount = 0;
     const totalStart = Date.now();
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const filePath = path.join(folder_path, file);
       const fileNum = `[${i + 1}/${files.length}]`;
+
+      // --- SMART CACHING LOGIC ---
+      if (skip_existing && save_results) {
+        const ext = save_format === "json" ? ".json" : save_format === "md" ? ".md" : ".txt";
+        const expectedOutPath = filePath.replace(/\.[^.]+$/, ext);
+        if (fs.existsSync(expectedOutPath)) {
+          lines.push(`\n${fileNum} ⏭️  Skipped ${file} (Transcription already exists)`);
+          skipCount++;
+          continue;
+        }
+      }
 
       try {
         const result = await transcribeFile(filePath, model);
@@ -226,7 +243,7 @@ server.tool(
 
     const totalMs = Date.now() - totalStart;
     lines.push("\n" + "─".repeat(60));
-    lines.push(`Done: ${successCount} succeeded, ${failCount} failed — total time: ${(totalMs / 1000).toFixed(1)}s`);
+    lines.push(`Done: ${successCount} transcribed, ${skipCount} skipped, ${failCount} failed — total time: ${(totalMs / 1000).toFixed(1)}s`);
 
     return { content: [{ type: "text", text: lines.join("\n") }] };
   }
