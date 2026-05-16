@@ -3,8 +3,11 @@ import * as path from "path";
 import * as os from "os";
 import { spawnSync } from "child_process";
 
-const SUPPORTED_AUDIO_FORMATS = [
+export const SUPPORTED_FORMATS = [
+  // Audio
   ".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".wma", ".opus", ".webm",
+  // Video (ffmpeg will auto-extract audio track)
+  ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv"
 ];
 
 export interface AudioInfo {
@@ -36,9 +39,9 @@ export function prepareAudio(inputPath: string, enhanceAudio: boolean = false): 
   }
 
   const ext = path.extname(inputPath).toLowerCase();
-  if (!SUPPORTED_AUDIO_FORMATS.includes(ext)) {
+  if (!SUPPORTED_FORMATS.includes(ext)) {
     throw new Error(
-      `Unsupported audio format: ${ext}. Supported: ${SUPPORTED_AUDIO_FORMATS.join(", ")}`
+      `Unsupported format: ${ext}. Supported: ${SUPPORTED_FORMATS.join(", ")}`
     );
   }
 

@@ -9,8 +9,9 @@ Powered by **Handy's** local models and **Transformers.js**.
 - **100% Offline:** All transcription happens locally on your machine. No API keys, no data leaks, no latency.
 - **Handy Integration:** Automatically discovers and uses models from your local [Handy](https://github.com/cjpais/Handy) installation.
 - **Batch Processing:** Transcribe entire folders of audio files with a single command.
-- **Universal Format Support:** Transcribe MP3, WAV, M4A, OGG, FLAC, and more (requires ffmpeg).
-- **High Performance:** Uses optimized Whisper models via WebAssembly and ONNX.
+- **Universal Format Support:** Transcribe Audio (MP3, WAV, M4A, OGG) AND Video (MP4, MKV, AVI, MOV). The server automatically extracts the audio track!
+- **Audio Enhancement:** Optional volume normalization and silence removal for noisy recordings.
+- **High Performance:** Uses optimized Whisper/Parakeet models via ONNX.
 
 ## 🚀 Quick Start
 

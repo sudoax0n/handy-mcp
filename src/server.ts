@@ -6,6 +6,7 @@ import * as path from "path";
 import { listModels, getModel, getDefaultModel } from "./model-manager.js";
 import { transcribeFile } from "./transcriber.js";
 import { getConfig } from "./config.js";
+import { SUPPORTED_FORMATS } from "./audio-converter.js";
 
 const server = new McpServer({
   name: "handy-mcp",
@@ -52,9 +53,9 @@ server.tool(
 
 server.tool(
   "transcribe_file",
-  "Transcribe a single audio file (WAV, MP3, M4A, etc.) to text using your locally installed Handy STT models. Returns the transcribed text.",
+  "Transcribe a single audio OR video file (WAV, MP3, MP4, MKV, etc.) to text using your locally installed Handy STT models.",
   {
-    file_path: z.string().describe("Absolute path to the audio file to transcribe"),
+    file_path: z.string().describe("Absolute path to the media file to transcribe"),
     model_id: z.string().optional().describe("Model ID to use (from list_models). Defaults to your preferred model."),
     language: z.string().optional().describe("Language hint (e.g. 'en', 'es'). Not all models support this."),
     save_results: z.boolean().optional().describe("If true, saves the transcription to a file next to the audio file. Default: false."),
@@ -127,13 +128,13 @@ server.tool(
 
 server.tool(
   "batch_transcribe",
-  "Transcribe all audio files in a folder. Returns results for each file. Supports WAV, MP3, M4A, OGG, FLAC, and more.",
+  "Transcribe all media files in a folder. Supports Audio (WAV, MP3, etc.) and Video (MP4, MKV, etc.).",
   {
-    folder_path: z.string().describe("Absolute path to the folder containing audio files"),
+    folder_path: z.string().describe("Absolute path to the folder containing media files"),
     extensions: z
       .array(z.string())
       .optional()
-      .describe("File extensions to include (e.g. ['wav', 'mp3']). Defaults to all supported formats."),
+      .describe(`File extensions to include. Defaults to all supported formats: ${SUPPORTED_FORMATS.join(", ")}`),
     model_id: z.string().optional().describe("Model ID to use (from list_models). Defaults to your preferred model."),
     save_results: z
       .boolean()
@@ -173,7 +174,7 @@ server.tool(
 
     const allowedExts = extensions
       ? extensions.map((e) => (e.startsWith(".") ? e : `.${e}`).toLowerCase())
-      : [".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".wma", ".opus"];
+      : SUPPORTED_FORMATS;
 
     const files = fs
       .readdirSync(folder_path)
@@ -185,7 +186,7 @@ server.tool(
         content: [
           {
             type: "text",
-            text: `⚠️ No audio files found in: ${folder_path}\nLooking for: ${allowedExts.join(", ")}`,
+            text: `⚠️ No media files found in: ${folder_path}\nLooking for: ${allowedExts.join(", ")}`,
           },
         ],
       };
