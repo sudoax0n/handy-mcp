@@ -57,8 +57,10 @@ server.tool(
     file_path: z.string().describe("Absolute path to the audio file to transcribe"),
     model_id: z.string().optional().describe("Model ID to use (from list_models). Defaults to your preferred model."),
     language: z.string().optional().describe("Language hint (e.g. 'en', 'es'). Not all models support this."),
+    save_results: z.boolean().optional().describe("If true, saves the transcription to a file next to the audio file. Default: false."),
+    save_format: z.enum(["txt", "md", "json"]).optional().default("txt").describe("The format to save the result in (txt, md, json). Default: txt."),
   },
-  async ({ file_path, model_id }) => {
+  async ({ file_path, model_id, save_results, save_format }) => {
     // Resolve model
     const model = model_id ? getModel(model_id) : getDefaultModel();
     if (!model) {
@@ -92,9 +94,24 @@ server.tool(
         "",
         "─── Transcription ───",
         result.text || "(no speech detected)",
-      ].join("\n");
+      ];
 
-      return { content: [{ type: "text", text: output }] };
+      if (save_results && result.text) {
+        const ext = save_format === "json" ? ".json" : save_format === "md" ? ".md" : ".txt";
+        const outPath = file_path.replace(/\.[^.]+$/, ext);
+        let content = result.text;
+        
+        if (save_format === "md") {
+          content = `# Transcription: ${path.basename(file_path)}\n\n**Model:** ${result.modelName}\n**Time:** ${new Date().toLocaleString()}\n\n---\n\n${result.text}`;
+        } else if (save_format === "json") {
+          content = JSON.stringify(result, null, 2);
+        }
+        
+        fs.writeFileSync(outPath, content, "utf-8");
+        output.push("", `💾 Saved to: ${path.basename(outPath)}`);
+      }
+
+      return { content: [{ type: "text", text: output.join("\n") }] };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       return {
@@ -120,9 +137,14 @@ server.tool(
     save_results: z
       .boolean()
       .optional()
-      .describe("If true, saves each transcription as a .txt file next to the audio file. Default: false."),
+      .describe("If true, saves each transcription as a file next to the audio file. Default: false."),
+    save_format: z
+      .enum(["txt", "md", "json"])
+      .optional()
+      .default("txt")
+      .describe("The format to save the results in (txt, md, json). Default: txt."),
   },
-  async ({ folder_path, extensions, model_id, save_results }) => {
+  async ({ folder_path, extensions, model_id, save_results, save_format }) => {
     const model = model_id ? getModel(model_id) : getDefaultModel();
     if (!model) {
       return {
@@ -182,9 +204,18 @@ server.tool(
         lines.push(result.text || "(no speech detected)");
 
         if (save_results && result.text) {
-          const txtPath = filePath.replace(/\.[^.]+$/, ".txt");
-          fs.writeFileSync(txtPath, result.text, "utf-8");
-          lines.push(`   💾 Saved: ${path.basename(txtPath)}`);
+          const ext = save_format === "json" ? ".json" : save_format === "md" ? ".md" : ".txt";
+          const outPath = filePath.replace(/\.[^.]+$/, ext);
+          let content = result.text;
+          
+          if (save_format === "md") {
+            content = `# Transcription: ${file}\n\n**Model:** ${result.modelName}\n**Time:** ${new Date().toLocaleString()}\n\n---\n\n${result.text}`;
+          } else if (save_format === "json") {
+            content = JSON.stringify(result, null, 2);
+          }
+          
+          fs.writeFileSync(outPath, content, "utf-8");
+          lines.push(`   💾 Saved: ${path.basename(outPath)}`);
         }
       } catch (err: unknown) {
         failCount++;

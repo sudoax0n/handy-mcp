@@ -63,8 +63,15 @@ Add the server to your respective `.mcp` or tool configuration file:
 | Tool | Description |
 | --- | --- |
 | `list_models` | List all locally available STT models from Handy. |
-| `transcribe_file` | Transcribe a single audio file (WAV, MP3, etc.) to text. |
-| `batch_transcribe` | Transcribe an entire directory of audio files at once. |
+| `transcribe_file` | Transcribe a single audio file (WAV, MP3, etc.) to text. Supports `save_results` and `save_format`. |
+| `batch_transcribe` | Transcribe an entire directory of audio files at once. Supports `save_results` and `save_format`. |
+
+## ⚙️ Configuration Options (Tools)
+
+When calling the transcription tools, you can use these optional parameters:
+
+- `save_results`: (boolean) Set to `true` to save the output to a file next to the original audio.
+- `save_format`: (string) Choose between `txt`, `md` (markdown), or `json`. Default is `txt`.
 
 ## 💬 Prompting Examples
 
@@ -80,7 +87,7 @@ Once connected, you can give your AI powerful audio-related instructions:
 - *"Transcribe `E:\audio\feedback.mp3` and draft a response email based on the content."*
 
 ### Batch Power-Moves
-- *"Transcribe all the .wav files in `E:\Handy\recordings`, save the results as .txt files, and give me a summary of everything mentioned."*
+- *"Transcribe all the .wav files in `E:\Handy\recordings`, save the results as .md files, and give me a summary of everything mentioned."*
 - *"Look through `E:\Project\Audio`, transcribe everything, and tell me if there are any conflicting instructions in the recordings."*
 
 ## 🌟 GitHub Coolness
