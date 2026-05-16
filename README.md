@@ -59,6 +59,31 @@ Add the server to your respective `.mcp` or tool configuration file:
 }
 ```
 
+### 💻 Standalone CLI Usage
+You can also use `handy-mcp` directly from your terminal without an MCP client. This is great for shell scripts or quick transcriptions.
+
+#### List Models
+```bash
+node dist/index.js list
+```
+
+#### Transcribe a File
+```bash
+node dist/index.js transcribe "C:/path/to/audio.wav" --save md --enhance
+```
+
+#### Batch Process a Folder
+```bash
+node dist/index.js transcribe "C:/audio-folder" --save txt --concurrency 2
+```
+
+| Option | Description |
+| --- | --- |
+| `--model <id>` | Specify a model ID to use (run `list` to see IDs). |
+| `--enhance` | Apply volume normalization and silence removal. |
+| `--save <format>` | Save results to a file (txt, md, json). |
+| `--concurrency <n>` | (Batch only) Number of files to process in parallel. |
+
 ## 🛠️ Tools
 
 | Tool | Description |
