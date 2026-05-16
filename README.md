@@ -75,6 +75,7 @@ When calling the transcription tools, you can use these optional parameters:
 - `save_format`: (string) Choose between `txt`, `md` (markdown), or `json`. Default is `txt`.
 - `skip_existing`: (boolean) *Batch only.* Skips transcription if a saved file already exists. Huge time saver! Default is `true`.
 - `enhance_audio`: (boolean) Uses ffmpeg to normalize volume and remove silence before transcribing. Improves accuracy for noisy/quiet files. Default is `false`.
+- `concurrency`: (number) *Batch only.* Number of files to process in parallel (1-5). **Default is 1**. Sequential processing is recommended for best stability on most local systems.
 
 ## 💬 Prompting Examples
 

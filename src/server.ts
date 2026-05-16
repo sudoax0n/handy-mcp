@@ -155,8 +155,16 @@ server.tool(
       .optional()
       .default(false)
       .describe("If true, applies volume normalization and silence removal before transcription. Default: false."),
+    concurrency: z
+      .number()
+      .int()
+      .min(1)
+      .max(5)
+      .optional()
+      .default(1)
+      .describe("Number of files to process in parallel. Default: 1. (Note: 1 is recommended for stability and to prevent system lag)."),
   },
-  async ({ folder_path, extensions, model_id, save_results, save_format, skip_existing, enhance_audio }) => {
+  async ({ folder_path, extensions, model_id, save_results, save_format, skip_existing, enhance_audio, concurrency }) => {
     const model = model_id ? getModel(model_id) : getDefaultModel();
     if (!model) {
       return {
@@ -204,49 +212,65 @@ server.tool(
     let skipCount = 0;
     const totalStart = Date.now();
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const filePath = path.join(folder_path, file);
-      const fileNum = `[${i + 1}/${files.length}]`;
+    // Process files with concurrency control
+    const results: string[] = [];
+    const queue = [...files];
+    const activeWorkers: Promise<void>[] = [];
 
-      // --- SMART CACHING LOGIC ---
-      if (skip_existing && save_results) {
-        const ext = save_format === "json" ? ".json" : save_format === "md" ? ".md" : ".txt";
-        const expectedOutPath = filePath.replace(/\.[^.]+$/, ext);
-        if (fs.existsSync(expectedOutPath)) {
-          lines.push(`\n${fileNum} ⏭️  Skipped ${file} (Transcription already exists)`);
-          skipCount++;
-          continue;
-        }
-      }
+    const worker = async () => {
+      while (queue.length > 0) {
+        const file = queue.shift()!;
+        const index = files.indexOf(file);
+        const filePath = path.join(folder_path, file);
+        const fileNum = `[${index + 1}/${files.length}]`;
 
-      try {
-        const result = await transcribeFile(filePath, model, enhance_audio);
-        successCount++;
-
-        lines.push(`\n${fileNum} ✅ ${file} (${(result.processingMs / 1000).toFixed(1)}s)`);
-        lines.push(result.text || "(no speech detected)");
-
-        if (save_results && result.text) {
+        // --- SMART CACHING LOGIC ---
+        if (skip_existing && save_results) {
           const ext = save_format === "json" ? ".json" : save_format === "md" ? ".md" : ".txt";
-          const outPath = filePath.replace(/\.[^.]+$/, ext);
-          let content = result.text;
-          
-          if (save_format === "md") {
-            content = `# Transcription: ${file}\n\n**Model:** ${result.modelName}\n**Time:** ${new Date().toLocaleString()}\n\n---\n\n${result.text}`;
-          } else if (save_format === "json") {
-            content = JSON.stringify(result, null, 2);
+          const expectedOutPath = filePath.replace(/\.[^.]+$/, ext);
+          if (fs.existsSync(expectedOutPath)) {
+            results[index] = `${fileNum} ⏭️  Skipped ${file} (Transcription already exists)`;
+            skipCount++;
+            continue;
           }
-          
-          fs.writeFileSync(outPath, content, "utf-8");
-          lines.push(`   💾 Saved: ${path.basename(outPath)}`);
         }
-      } catch (err: unknown) {
-        failCount++;
-        const msg = err instanceof Error ? err.message : String(err);
-        lines.push(`\n${fileNum} ❌ ${file}: ${msg}`);
+
+        try {
+          const result = await transcribeFile(filePath, model, enhance_audio);
+          successCount++;
+
+          let log = `${fileNum} ✅ ${file} (${(result.processingMs / 1000).toFixed(1)}s)\n${result.text || "(no speech detected)"}`;
+
+          if (save_results && result.text) {
+            const ext = save_format === "json" ? ".json" : save_format === "md" ? ".md" : ".txt";
+            const outPath = filePath.replace(/\.[^.]+$/, ext);
+            let content = result.text;
+            
+            if (save_format === "md") {
+              content = `# Transcription: ${file}\n\n**Model:** ${result.modelName}\n**Time:** ${new Date().toLocaleString()}\n\n---\n\n${result.text}`;
+            } else if (save_format === "json") {
+              content = JSON.stringify(result, null, 2);
+            }
+            
+            fs.writeFileSync(outPath, content, "utf-8");
+            log += `\n   💾 Saved: ${path.basename(outPath)}`;
+          }
+          results[index] = log;
+        } catch (err: unknown) {
+          failCount++;
+          const msg = err instanceof Error ? err.message : String(err);
+          results[index] = `${fileNum} ❌ ${file}: ${msg}`;
+        }
       }
+    };
+
+    // Start workers
+    for (let i = 0; i < Math.min(concurrency, files.length); i++) {
+      activeWorkers.push(worker());
     }
+    await Promise.all(activeWorkers);
+
+    lines.push(...results.filter(r => r !== undefined));
 
     const totalMs = Date.now() - totalStart;
     lines.push("\n" + "─".repeat(60));
